@@ -1,0 +1,4 @@
+interface:
+  display_name: "源码项目导学"
+  short_description: "生成完整源码链路、亮点子文档与面试技术取舍文档"
+  default_prompt: "Use $source-project-learning to analyze this local repository and produce a source-code learning guide."
