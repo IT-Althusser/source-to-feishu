@@ -1,4 +1,4 @@
 interface:
-  display_name: "源码项目导学"
-  short_description: "生成完整源码链路、亮点子文档与面试技术取舍文档"
-  default_prompt: "Use $source-project-learning to analyze this local repository and produce a source-code learning guide."
+  display_name: "源码研读与飞书笔记"
+  short_description: "从本地项目研读源码、梳理请求链路和技术取舍，再写入飞书笔记"
+  default_prompt: "用 $source-to-feishu 研读当前仓库源码，整理学习笔记并写到我指定的飞书知识库。"
