@@ -29,18 +29,6 @@ def fenced_blocks(text: str, language: str) -> list[list[str]]:
     return blocks
 
 
-
-def source_fenced_blocks(text: str) -> list[list[str]]:
-    """Return non-Mermaid source-code blocks regardless of language."""
-    blocks: list[list[str]] = []
-    pattern = re.compile(r"^```([^\n]*)\n(.*?)^```\s*$", re.MULTILINE | re.DOTALL)
-    for match in pattern.finditer(text):
-        language = match.group(1).strip().lower()
-        if language in {"", "mermaid", "text", "markdown"}:
-            continue
-        blocks.append(match.group(2).splitlines())
-    return blocks
-
 def is_table_separator(line: str) -> bool:
     """Check a standard Markdown table alignment row."""
     if not line.strip().startswith("|") or not line.strip().endswith("|"):
@@ -76,7 +64,7 @@ def check_file(path: Path, *, role: str) -> list[str]:
     if not any(line.startswith("# ") for line in text.splitlines()):
         errors.append(f"缺少一级标题：{path}")
 
-    if "```" not in text:
+    if role != "tradeoff" and "```" not in text:
         errors.append(f"没有关键代码块：{path}")
 
     if role == "child":
@@ -136,44 +124,21 @@ def check_file(path: Path, *, role: str) -> list[str]:
             errors.append(f"子文档缺少源码证据：{path}")
 
     if role == "tradeoff":
-        required_groups = {
-            "链路产出": ("产出什么", "链路位置", "输入与输出"),
-            "需求与约束": ("遇到的需求", "真实需求", "约束与评价标准"),
-            "候选方案": ("候选方案", "备选方案"),
-            "替代方案问题": ("会遇到的问题", "替代方案的代价", "为什么不选"),
-            "当前选择": ("当前选择", "实际选择", "源码事实"),
-            "选择理由": ("为什么选", "为什么在当前约束下选", "选择理由"),
-            "未选理由": ("为什么没选", "为什么不选", "暂不选"),
-            "已接受代价": ("代价", "牺牲"),
-            "补偿机制": ("补偿", "兜底"),
-            "换方案条件": ("什么时候换", "换方案条件", "触发换方案"),
-            "面试讲法": ("面试讲法", "30 秒", "30秒"),
-            "重做方向": ("如果重做", "重新设计"),
-            "证据等级": ("证据等级", "直接事实", "工程推导"),
-        }
-        for label, alternatives in required_groups.items():
-            if not any(marker in text for marker in alternatives):
-                errors.append(f"3 号文档缺少{label}：{path}")
-
-
-        source_blocks = source_fenced_blocks(text)
-        if not source_blocks:
-            errors.append(f"3 号文档缺少真实源码代码块：{path}")
-        if len(source_blocks) > 2:
-            errors.append(
-                f"3 号文档源码代码块过多：{path}（{len(source_blocks)} 个，最多 2 个）"
-            )
-        source_line_count = sum(
-            1
-            for block in source_blocks
-            for line in block
-            if line.strip()
-            and not line.lstrip().startswith(("#", "//", "/*", "*"))
+        required_sections = (
+            ("链路位置", r"链路中的位置|链路位置|产出什么"),
+            ("需求与评价标准", r"需求.*(?:评价标准|约束)|约束与评价标准"),
+            ("关键取舍", r"关键取舍"),
+            ("设计主线", r"设计主线"),
+            ("30 秒面试讲法", r"面试.*30\s*秒"),
+            ("如果重做", r"如果重做|重新设计"),
         )
-        if source_line_count > 40:
-            errors.append(
-                f"3 号文档源码篇幅过长：{path}（{source_line_count} 行，最多 40 行）"
-            )
+        headings = re.findall(r"^##\s+(.+)$", text, flags=re.MULTILINE)
+        if len(headings) != len(required_sections):
+            errors.append(f"3 号文档应有六个正文小节：{path}")
+        else:
+            for heading, (label, pattern) in zip(headings, required_sections):
+                if re.search(pattern, heading) is None:
+                    errors.append(f"3 号文档的小节应为{label}：{path}（当前为 {heading}）")
 
     return errors
 
