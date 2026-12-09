@@ -10,6 +10,13 @@ from pathlib import Path
 
 PLACEHOLDERS = ("...", "…", "TODO", "待补", "@@BT@@")
 
+# 交付文档统一使用直接陈述，避免先否定再转折的表达习惯。
+FORBIDDEN_STYLE_PATTERNS = (
+    re.compile(r"不是[^。！？!?；;\n]*而是"),
+    re.compile(r"并非[^。！？!?；;\n]*而是"),
+    re.compile(r"不在于[^。！？!?；;\n]*而在于"),
+)
+
 
 def fenced_blocks(text: str, language: str) -> list[list[str]]:
     """Return fenced code blocks for one language."""
@@ -52,6 +59,14 @@ def check_file(path: Path, *, role: str) -> list[str]:
     if not text.strip():
         errors.append(f"文件为空：{path}")
         return errors
+
+    for pattern in FORBIDDEN_STYLE_PATTERNS:
+        match = pattern.search(text)
+        if match:
+            errors.append(
+                f"存在先否定再转折的禁用句式 {match.group(0)!r}：{path}"
+            )
+            break
 
     fence_count = sum(1 for line in text.splitlines() if line.startswith("```"))
     if fence_count % 2:
@@ -126,7 +141,10 @@ def check_file(path: Path, *, role: str) -> list[str]:
     if role == "tradeoff":
         required_sections = (
             ("链路位置", r"链路中的位置|链路位置|产出什么"),
-            ("需求与评价标准", r"需求.*(?:评价标准|约束)|约束与评价标准"),
+            (
+                "需求场景与方案比较",
+                r"需求场景与方案比较|需求.*(?:评价标准|约束)|约束与评价标准",
+            ),
             ("关键取舍", r"关键取舍"),
             ("设计主线", r"设计主线"),
             ("30 秒面试讲法", r"面试.*30\s*秒"),
